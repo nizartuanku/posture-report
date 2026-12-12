@@ -78,8 +78,8 @@ After: one number, one method that fits in a table, one printable page — and a
 The free Apache-2.0 edition on GitHub runs the same engine, three tools, with no time limit.
 
 ```
-curl -LO https://github.com/nizartuanku/posture-report/releases/latest/download/posture-report-free-0.1.4-linux-amd64.tar.gz
-curl -LO https://github.com/nizartuanku/posture-report/releases/latest/download/SHA256SUMS
+curl -LO https://github.com/nizartuanku/posture-report/releases/download/v0.1.4/posture-report-free-0.1.4-linux-amd64.tar.gz
+curl -LO https://github.com/nizartuanku/posture-report/releases/download/v0.1.4/SHA256SUMS
 sha256sum -c SHA256SUMS
 tar xzf posture-report-free-0.1.4-linux-amd64.tar.gz && cd posture-report-0.1.4 && ./posturereport -dir /var/lib/hexward
 ```
