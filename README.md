@@ -60,17 +60,13 @@ Environment equivalents: `POSTURE_REPORT_AI_ASSIST_URL`, `POSTURE_REPORT_AI_ASSI
 
 ## Honest limits
 
-- **A score of 100 can mean that nothing was read (0.1.4).** With a wrong path, a missing
-  database, or a tool that has not found anything yet, the report shows `100 /100`, `Good`
-  and "Posture is clean". The only sign of an unreadable file is a `skipping ...` line on
-  stderr, and `-out` still exits with status 0. Check the **Tools** number on the report: if
-  it is lower than the number of tools you connected, find out why before you share the score.
-- **Tools without open findings are not listed**, so the report cannot tell "clean" from "not
-  scanned yet".
+- **The score rates what was scanned, not what you connected.** Unreadable databases, tools
+  without a result yet and targets that could not be scanned do not lower it. They are listed
+  under it as "Not covered by this score". Read that list before you share the number.
+- **"Targets scanned: not recorded"** means the tool does not store which targets it reached:
+  Loglight, Decoy, RuleHawk and DmarcWatch, and older releases of the others.
 - **The score is only as current as the tools.** Findings of a target you removed from a tool
   stay open there and keep counting here until you suppress them in that tool.
-- **"Blind spots" includes plain inventory.** Attack Surface Monitor's "Asset in scope" lines
-  appear in that list although nothing about them is unassessed.
 - **No history.** Posture Report does not store past scores. Keep each month's file if you want
   to compare.
 - AuditLight, RuleForge and TopoLight findings are not part of the score.

@@ -63,7 +63,9 @@ Same data, same run, two audiences. The reason they are one document is that the
 
 **Posture Report scans nothing.** It only knows what the tools you actually run have found.
 
-That has a consequence people get wrong: a tool you have not deployed does not lower your score — it is simply absent. If you run one tool and it finds nothing, you will see a high score, and that score describes one narrow slice of your security, not your company. The report names the tools it read from at the top for exactly this reason. Read that list before you read the number.
+If a connected database cannot be read, or a tool could not scan one of its targets, the report says so directly under the score. If nothing at all was assessed, it shows no score.
+
+One consequence people get wrong: a tool you have not deployed does not lower your score — it is simply absent. If you run one tool and it finds nothing, you will see a high score, and that score describes one narrow slice of your security, not your company. The report names the tools it read from at the top for exactly this reason. Read that list before you read the number.
 
 Two more honest boundaries: findings must be stored in a tool's local database file, so a tool that keeps its results in another format is not yet counted (AuditLight stores its jobs as plain files rather than a database, so it does not feed the score today); and the free edition reads **3 tools**, Pro **20**, Team unlimited — the limit is on how many databases are combined, never on what the report is allowed to say about them.
 
@@ -78,10 +80,10 @@ After: one number, one method that fits in a table, one printable page — and a
 The free Apache-2.0 edition on GitHub runs the same engine, three tools, with no time limit.
 
 ```
-curl -LO https://github.com/nizartuanku/posture-report/releases/download/v0.1.4/posture-report-free-0.1.4-linux-amd64.tar.gz
-curl -LO https://github.com/nizartuanku/posture-report/releases/download/v0.1.4/SHA256SUMS
+curl -LO https://github.com/nizartuanku/posture-report/releases/download/v0.1.5/posture-report-free-0.1.5-linux-amd64.tar.gz
+curl -LO https://github.com/nizartuanku/posture-report/releases/download/v0.1.5/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar xzf posture-report-free-0.1.4-linux-amd64.tar.gz && cd posture-report-0.1.4 && ./posturereport -dir /var/lib/hexward
+tar xzf posture-report-free-0.1.5-linux-amd64.tar.gz && cd posture-report-0.1.5 && ./posturereport -dir /var/lib/hexward
 ```
 
 Open 127.0.0.1:8432 and go to `/report`. If you have no Hexward tool running yet, point `-dbs` at one database from any of them; the report will tell you truthfully that it read one tool.

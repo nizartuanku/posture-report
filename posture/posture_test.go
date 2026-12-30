@@ -53,12 +53,58 @@ func TestBuildScoresAndSorts(t *testing.T) {
 }
 
 func TestCleanPosture(t *testing.T) {
-	rep := Build("Clean", []Item{{Product: "CertWatch", Module: "certwatch"}}, time.Unix(0, 0))
+	rep := Build("Clean", []Item{{Product: "CertWatch", Module: "certwatch", Assessed: true, ScanState: true, Targets: 2}}, time.Unix(0, 0))
 	if rep.Score != 100 || rep.Rating != "Good" {
 		t.Errorf("clean posture should score 100/Good, got %d/%s", rep.Score, rep.Rating)
 	}
 	if rep.OpenTotal != 0 {
 		t.Errorf("open total = %d", rep.OpenTotal)
+	}
+	if len(rep.Warnings) != 0 || rep.Sources[0].Verdict() != "clean" || rep.Sources[0].Scanned() != "2 of 2" {
+		t.Errorf("a fully scanned tool must read as clean: %+v", rep)
+	}
+}
+
+// Up to 0.1.4 a report that read nothing said 100 /100, Good, "Posture is clean".
+func TestNothingReadIsNotAHundred(t *testing.T) {
+	for name, rep := range map[string]Report{
+		"no database":     Build("X", nil, time.Unix(0, 0)),
+		"unreadable":      Build("X", nil, time.Unix(0, 0), Unread{"/nope.db", "unable to open database file"}),
+		"never scanned":   Build("X", []Item{{Product: "CertLight", Module: "certwatch"}}, time.Unix(0, 0)),
+		"every scan dead": Build("X", []Item{{Product: "CertLight", Module: "certwatch", ScanState: true, Targets: 1, Unscanned: []Unscanned{{Target: "a:443", Reason: "refused"}}}}, time.Unix(0, 0)),
+	} {
+		if rep.Assessed || rep.Rating != NotAssessed || rep.Score == 100 {
+			t.Errorf("%s: assessed=%v rating=%q score=%d", name, rep.Assessed, rep.Rating, rep.Score)
+		}
+		if name != "no database" && len(rep.Warnings) == 0 {
+			t.Errorf("%s: no reason given", name)
+		}
+	}
+}
+
+func TestGapsAreNamedNextToAScore(t *testing.T) {
+	rep := Build("X", []Item{
+		{Product: "CertLight", Module: "certwatch", Assessed: true, ScanState: true, Targets: 3, Unscanned: []Unscanned{{Target: "a:443", Reason: "refused"}}},
+		{Product: "Patchlight", Module: "patchlight"},
+	}, time.Unix(0, 0), Unread{"/x.db", "gone"})
+	if !rep.Assessed || rep.Score != 100 {
+		t.Fatalf("one tool did deliver: %+v", rep)
+	}
+	if len(rep.Warnings) != 3 || len(rep.Unscanned) != 1 || rep.Unscanned[0].Product != "CertLight" {
+		t.Fatalf("warnings %q, unscanned %+v", rep.Warnings, rep.Unscanned)
+	}
+	if got := rep.Sources[0].Scanned() + " / " + rep.Sources[0].Verdict(); got != "2 of 3 / none, 1 not scanned" {
+		t.Errorf("source line = %q", got)
+	}
+}
+
+func TestInventoryIsNotABlindSpot(t *testing.T) {
+	rep := Build("X", []Item{{Product: "ASM", Module: "asm", Findings: []core.Finding{
+		f("asm", "asm.asset", "Asset in scope: www.example.com", core.SeverityInfo),
+		f("asm", "asm.coverage-wildcard", "Coverage limit: *.example.com", core.SeverityInfo),
+	}}}, time.Unix(0, 0))
+	if len(rep.ManualReviews) != 1 || rep.ManualReviews[0].Check != "asm.coverage-wildcard" || rep.Notes != 1 {
+		t.Fatalf("blind spots %+v, notes %d", rep.ManualReviews, rep.Notes)
 	}
 }
 

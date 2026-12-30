@@ -57,6 +57,48 @@ func TestReadReturnsOnlyOpenGroupedByModule(t *testing.T) {
 	}
 }
 
+// A tool that found nothing, or has not scanned yet, is still a connected tool.
+func TestReadReturnsToolsWithoutOpenFindings(t *testing.T) {
+	items, err := Read(makeDB(t, "certlight.db", [][2]string{{"certwatch", "resolved"}}))
+	if err != nil || len(items) != 1 || !items[0].Assessed || items[0].ScanState || len(items[0].Findings) != 0 {
+		t.Fatalf("a tool with only resolved findings: %+v, %v", items, err)
+	}
+	items, err = Read(makeDB(t, "patchlight.db", nil))
+	if err != nil || len(items) != 1 || items[0].Product != "Patchlight" || items[0].Assessed {
+		t.Fatalf("a tool that never scanned: %+v, %v", items, err)
+	}
+}
+
+func TestReadScanStatus(t *testing.T) {
+	path := makeDB(t, "certlight.db", nil)
+	db, err := sql.Open("sqlite3", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`CREATE TABLE targets(module TEXT, raw TEXT, canonical TEXT)`,
+		`INSERT INTO targets VALUES('certwatch','a','a:443'),('certwatch','b','b:443'),('certwatch','c','c:443')`,
+		`CREATE TABLE scan_status(module TEXT, target TEXT, last_attempt TIMESTAMP, last_success TIMESTAMP, last_error TEXT, failures INT, next_try TIMESTAMP)`,
+		`INSERT INTO scan_status VALUES('certwatch','a:443',datetime('now'),datetime('now'),'',0,NULL),('certwatch','b:443',datetime('now'),NULL,'connection refused',2,NULL)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	items, err := Read(path)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("%+v, %v", items, err)
+	}
+	it := items[0]
+	if !it.Assessed || !it.ScanState || it.Targets != 3 || len(it.Unscanned) != 2 {
+		t.Fatalf("scope = %+v", it)
+	}
+	if it.Unscanned[0].Reason != "connection refused" || it.Unscanned[1].Target != "c:443" {
+		t.Fatalf("unscanned = %+v", it.Unscanned)
+	}
+}
+
 func TestReadNonSentinelDBErrors(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "empty.db")
 	db, _ := sql.Open("sqlite3", path)

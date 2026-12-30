@@ -13,6 +13,8 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:20px 22px}
 .score{display:flex;align-items:center;gap:22px}.score .n{font-size:60px;font-weight:800;line-height:1;letter-spacing:-2px}.score .r{font-weight:700;font-size:14px;padding:5px 13px;border-radius:20px;display:inline-block;margin-top:6px}
 .n.good,.r.good{color:var(--low)}.r.good{background:#e9f6ee}.n.fair,.r.fair{color:var(--med)}.r.fair{background:#fbf6e3}.n.att,.r.att{color:var(--high)}.r.att{background:#fdefe6}.n.risk,.r.risk{color:var(--crit)}.r.risk{background:#fdecee}
+.n.none,.r.none{color:var(--muted)}.r.none{background:var(--line)}
+.src .sc{display:block;font-size:12.5px;color:var(--muted)}.notice ul{margin:5px 0 0 18px;padding:0}.notice li{margin:2px 0;overflow-wrap:anywhere}
 .score p{margin:0;color:var(--ink2);font-size:14px}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
 .tile{border:1px solid var(--line);border-radius:11px;padding:12px;text-align:center}.tile .v{font-size:22px;font-weight:800}.tile .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;margin-top:4px}
@@ -49,6 +51,7 @@ a.btn.ghost{background:#eef2f7;color:var(--ink2)}
       <div class="tile med"><div class="v" id="c-medium">0</div><div class="l">Medium</div></div>
       <div class="tile low"><div class="v" id="c-low">0</div><div class="l">Low</div></div>
     </div>
+    <div id="gaps" class="notice" style="display:none"></div>
     <div class="btnrow"><a class="btn" href="/report" target="_blank">Open full report</a><a class="btn ghost" href="/report.html">Download</a></div>
   </div>
   <h2>Fix first</h2>
@@ -60,21 +63,30 @@ a.btn.ghost{background:#eef2f7;color:var(--ink2)}
 <script>
 const $=id=>document.getElementById(id);
 function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+let assessed;
 const rc={"Good":"good","Fair":"fair","Needs Attention":"att","At Risk":"risk"};
 async function load(){
   try{const s=await (await fetch('/api/summary')).json();
     $('tier').textContent=s.tier;$('title').textContent=(s.title||'Security Posture');
-    $('score').textContent=s.score;$('score').className='n '+(rc[s.rating]||'att');
-    $('rating').textContent=s.rating;$('rating').className='r '+(rc[s.rating]||'att');
+    assessed=s.assessed;
+    $('score').textContent=s.assessed?s.score:'–';$('score').className='n '+(s.assessed?(rc[s.rating]||'att'):'none');
+    $('rating').textContent=s.rating;$('rating').className='r '+(s.assessed?(rc[s.rating]||'att'):'none');
     for(const k of ['critical','high','medium','low'])$('c-'+k).textContent=(s.counts&&s.counts[k])||0;
     $('gen').textContent='Generated '+(s.generated||'')+' · '+s.tools+' tool(s)';
     let sum;
-    if(s.open_total===0){sum=(s.manual>0)?('No open findings. '+s.manual+' area(s) flagged for manual review.'):'No open findings across the connected tools — posture is clean.';}
+    const gaps=(s.warnings||[]).length>0;
+    if(!s.assessed){sum='Nothing has been assessed yet, so there is no score.';}
+    else if(s.open_total===0&&gaps){sum='No open findings in what was scanned. This is not an all-clear: part of the scope was not looked at.';}
+    else if(s.open_total===0){sum=(s.manual>0)?('No open findings. '+s.manual+' area(s) flagged for manual review.'):'No open findings across the connected tools — posture is clean.';}
     else{sum=s.open_total+' open finding(s) across '+s.tools+' tool(s). Open the full report for priorities and remediation.';}
     $('summary').textContent=sum;
+    $('gaps').style.display=gaps?'':'none';
+    $('gaps').innerHTML=gaps?'<b>Not covered by this score</b><ul>'+(s.warnings||[]).map(x=>`<li>${esc(x)}</li>`).join('')+
+      (s.unread||[]).map(x=>`<li>Not read: ${esc(x.path)} (${esc(x.reason)})</li>`).join('')+
+      (s.unscanned||[]).slice(0,10).map(x=>`<li>Not scanned: ${esc(x.product)}, ${esc(x.target)} (${esc(x.reason)})</li>`).join('')+((s.unscanned||[]).length>10?'<li>The others are listed on the dashboard of each tool.</li>':'')+'</ul>':'';
     $('tcount').textContent=s.tools?('('+s.tools+')'):'';
     if(s.notice){$('notice').style.display='block';$('notice').textContent=s.notice}
-    $('sources').innerHTML=(s.sources&&s.sources.length)?s.sources.map(x=>`<div class="src">${esc(x.product)}<span class="o ${x.open?'':'zero'}">${x.open?x.open+' open':'clean'}</span></div>`).join(''):'<div class="empty">No Hexward databases connected. Point Posture Report at your tools with <code>-dir</code> or <code>-dbs</code>.</div>';
+    $('sources').innerHTML=(s.sources&&s.sources.length)?s.sources.map(x=>`<div class="src"><span>${esc(x.product)}<span class="sc">targets scanned: ${esc(x.scanned)}</span></span><span class="o ${x.open?'':'zero'}">${x.open?x.open+' open':esc(x.verdict)}</span></div>`).join(''):'<div class="empty">No Hexward databases connected. Point Posture Report at your tools with <code>-dir</code> or <code>-dbs</code>.</div>';
   }catch(e){}
 }
 load();setInterval(load,15000);
@@ -87,7 +99,7 @@ var aiEnabled=false, aiState={}, lastPri=[];
 fetch('/api/ai').then(r=>r.json()).then(d=>{aiEnabled=!!d.enabled;renderPri()}).catch(()=>{});
 async function loadPri(){try{lastPri=await (await fetch('/api/priorities')).json()}catch(e){}renderPri()}
 function renderPri(){
-  $('priorities').innerHTML=(lastPri&&lastPri.length)?lastPri.map(f=>`<div class="pri"><div class="ph"><span class="sv">${esc(f.severity)}</span><span class="pt">${esc(f.title)}</span><span class="pm">${esc(f.target)} · ${esc(f.module)}</span></div><div class="pr">→ ${esc(f.remediation)}</div>${aiEnabled?aiButton(f):''}${aiPanel(f)}</div>`).join(''):'<div class="empty">Nothing to fix first.</div>'}
+  $('priorities').innerHTML=(lastPri&&lastPri.length)?lastPri.map(f=>`<div class="pri"><div class="ph"><span class="sv">${esc(f.severity)}</span><span class="pt">${esc(f.title)}</span><span class="pm">${esc(f.target)} · ${esc(f.module)}</span></div><div class="pr">→ ${esc(f.remediation)}</div>${aiEnabled?aiButton(f):''}${aiPanel(f)}</div>`).join(''):'<div class="empty">'+(assessed===false?'Nothing has been assessed yet.':'Nothing to fix first.')+'</div>'}
 function aiButton(f){const st=aiState[f.fingerprint];const busy=st&&st.status==='loading';
   return `<button class="aibtn" ${busy?'disabled':''} onclick="explainFinding('${f.fingerprint}')">${busy?'Explaining…':'✨ Explain'}</button>`}
 function aiPanel(f){const st=aiState[f.fingerprint];if(!st)return '';

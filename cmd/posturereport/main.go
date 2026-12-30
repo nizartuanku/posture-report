@@ -67,11 +67,21 @@ func main() {
 	act := license.Activate(pub, moduleID, key, time.Now())
 	srcCap := postureTierLimits[act.Tier].MaxTargets
 
-	paths := gatherPaths(*dbsCSV, *dir)
+	paths, missing := gatherPaths(*dbsCSV, *dir)
+	if len(paths) == 0 && len(missing) == 0 {
+		fmt.Fprintln(os.Stderr, "posturereport: nothing to read: name the tools' databases with -dbs, or their folder with -dir")
+		if *out != "" {
+			os.Exit(2)
+		}
+	}
 
 	load := func() posture.Report {
 		used := paths
+		unread := append([]posture.Unread(nil), missing...)
 		if srcCap > 0 && len(used) > srcCap {
+			for _, p := range used[srcCap:] {
+				unread = append(unread, posture.Unread{Path: p, Reason: fmt.Sprintf("the %s edition reads %d tools", act.Tier, srcCap)})
+			}
 			used = used[:srcCap]
 		}
 		var items []posture.Item
@@ -79,11 +89,12 @@ func main() {
 			its, err := sources.Read(p)
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "posturereport: skipping %s: %v\n", p, err)
+				unread = append(unread, posture.Unread{Path: p, Reason: err.Error()})
 				continue
 			}
 			items = append(items, its...)
 		}
-		return posture.Build(*title, items, time.Now())
+		return posture.Build(*title, items, time.Now(), unread...)
 	}
 
 	notice := act.Notice
@@ -92,11 +103,19 @@ func main() {
 	}
 
 	if *out != "" {
-		if err := os.WriteFile(*out, []byte(report.HTML(load())), 0o644); err != nil {
+		rep := load()
+		if err := os.WriteFile(*out, []byte(report.HTML(rep)), 0o644); err != nil {
 			fmt.Fprintln(os.Stderr, "posturereport: "+err.Error())
 			os.Exit(1)
 		}
 		fmt.Printf("Wrote %s\n", *out)
+		for _, w := range rep.Warnings {
+			fmt.Fprintln(os.Stderr, "posturereport: "+w)
+		}
+		if !rep.Assessed {
+			fmt.Fprintln(os.Stderr, "posturereport: nothing was assessed, so the report has no score")
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -119,10 +138,9 @@ func main() {
 }
 
 // gatherPaths merges explicit -dbs entries with -dir discovery, de-duplicated,
-// order-stable (explicit first).
-func gatherPaths(csv, dir string) []string {
+// order-stable (explicit first). missing names a -dir that yielded nothing.
+func gatherPaths(csv, dir string) (out []string, missing []posture.Unread) {
 	seen := map[string]bool{}
-	var out []string
 	add := func(p string) {
 		p = strings.TrimSpace(p)
 		if p != "" && !seen[p] {
@@ -135,12 +153,16 @@ func gatherPaths(csv, dir string) []string {
 	}
 	if dir != "" {
 		if found, err := sources.Discover(dir); err == nil {
+			if len(found) == 0 {
+				missing = append(missing, posture.Unread{Path: dir, Reason: "no .db or .sqlite file in this folder"})
+			}
 			for _, p := range found {
 				add(p)
 			}
 		} else {
+			missing = append(missing, posture.Unread{Path: dir, Reason: err.Error()})
 			fmt.Fprintf(os.Stderr, "posturereport: -dir %s: %v\n", dir, err)
 		}
 	}
-	return out
+	return out, missing
 }

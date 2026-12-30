@@ -2,7 +2,15 @@
 
 ## Unreleased
 
-- Docs: the README has an Honest limits section. The main point: 0.1.4 shows 100 and "Posture is clean" when it could not read any database.
+## 0.1.5 — 2026-12-30
+
+- **Fixed: a report that read nothing showed 100 /100, "Good" and "Posture is clean".** That happened with a wrong path, an unreadable database, or a tool that had never finished a scan. The report now says "Not assessed" and shows no score. `score` in `GET /api/summary` is then `null`, and the new field `assessed` is `false`.
+- **Whatever the score does not cover is listed right under it:** databases that could not be read, tools without a result yet, databases beyond the edition's limit, and targets the tools could not scan, each with the reason. "Posture is clean" appears only when that list is empty.
+- **Tools without open findings are listed too.** The new column "Targets scanned" shows, for example, "4 of 5". It is filled by CertLight 0.2.1, Patchlight 0.2.2, TenantWatch 0.2.6 and Attack Surface Monitor 0.2.1 or later; for other tools and older releases it says "not recorded".
+- **`-out` no longer reports success for an empty report.** It exits with status 1 when nothing was assessed and with status 2 when neither `-dbs` nor `-dir` is given. If your cron job checks the exit status, it will now notice. A partly covered report still exits with 0 and prints what is missing on stderr.
+- "Blind spots" no longer lists plain inventory, such as Attack Surface Monitor's "Asset in scope" lines or Decoy's armed traps.
+- The way the score is calculated has not changed.
+
 
 ### Documentation
 - `docs/CONCEPTS.md`: the download commands now point at the `v0.1.4` release tag instead of `releases/latest`. A versioned file name behind `latest` returns 404 as soon as the next release ships; the pinned link and its `SHA256SUMS` keep working.

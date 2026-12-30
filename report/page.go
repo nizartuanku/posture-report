@@ -29,6 +29,8 @@ section{margin-top:26px}.s-title{display:flex;align-items:center;gap:10px;font-s
 .exec-top{display:grid;grid-template-columns:190px 1fr;gap:24px;align-items:center}
 .gauge{text-align:center}.gauge .num{font-size:54px;font-weight:800;line-height:1;letter-spacing:-1.5px}.gauge .den{font-size:16px;color:var(--muted);font-weight:600}
 .gauge .rating{margin-top:8px;display:inline-block;font-weight:700;font-size:13px;padding:4px 12px;border-radius:20px}
+.num.none,.rating.none{color:var(--muted)}.rating.none{background:var(--line)}
+.gap{background:var(--med-bg);border:1px solid #ecdca4;border-radius:10px;padding:12px 16px;font-size:13.5px;color:#5c4a00;margin-top:14px}.gap ul{margin:6px 0 0 18px;padding:0}.gap li{margin:3px 0;overflow-wrap:anywhere}
 .num.crit,.rating.crit{color:var(--crit)}.rating.crit{background:var(--crit-bg)}.num.high,.rating.high{color:var(--high)}.rating.high{background:var(--high-bg)}
 .num.med,.rating.med{color:var(--med)}.rating.med{background:var(--med-bg)}.num.low,.rating.low{color:var(--low)}.rating.low{background:var(--low-bg)}
 .riskrow{display:grid;grid-template-columns:78px 1fr 34px;align-items:center;gap:12px;font-size:13px;margin:9px 0}.riskrow .lab{font-weight:700}
@@ -76,9 +78,14 @@ table.tt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:
   <div id="view-exec" class="view">
     <section><div class="s-title">Posture</div><div class="card">
       <div class="exec-top">
-        <div class="gauge"><div><span class="num {{.ScoreClass}}">{{.Rep.Score}}</span><span class="den">/100</span></div><div class="rating {{.ScoreClass}}">{{.Rep.Rating}}</div></div>
+        <div class="gauge"><div>{{if .Rep.Assessed}}<span class="num {{.ScoreClass}}">{{.Rep.Score}}</span><span class="den">/100</span>{{else}}<span class="num none">–</span>{{end}}</div><div class="rating {{.ScoreClass}}">{{.Rep.Rating}}</div></div>
         <div><p style="margin:0">{{.Summary}}</p></div>
       </div>
+      {{if .Rep.Warnings}}<div class="gap"><b>Not covered by this score</b><ul>
+        {{range .Rep.Warnings}}<li>{{.}}</li>{{end}}
+        {{range .Rep.Unread}}<li>Not read: {{.Path}} ({{.Reason}})</li>{{end}}
+        {{range $i, $u := .Rep.Unscanned}}{{if lt $i 10}}<li>Not scanned: {{.Product}}, {{.Target}} ({{.Reason}}); last scanned: {{day .LastSuccess}}</li>{{end}}{{end}}{{if gt (len .Rep.Unscanned) 10}}<li>The others are listed on the dashboard of each tool.</li>{{end}}
+      </ul></div>{{end}}
     </div></section>
 
     <section><div class="s-title">Risk distribution</div><div class="card">
@@ -100,13 +107,13 @@ table.tt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:
     {{end}}
 
     <section><div class="s-title">By tool</div><div class="card">
-      <table class="tt"><thead><tr><th>Tool</th><th>Open</th><th style="text-align:right">Breakdown</th></tr></thead><tbody>
-      {{range .Rep.Sources}}<tr><td>{{.Product}}</td><td class="n">{{.Open}}</td><td style="text-align:right">
+      <table class="tt"><thead><tr><th>Tool</th><th>Targets scanned</th><th style="text-align:right">Open</th><th style="text-align:right">Breakdown</th></tr></thead><tbody>
+      {{range .Rep.Sources}}<tr><td>{{.Product}}</td><td>{{.Scanned}}</td><td class="n">{{.Open}}</td><td style="text-align:right">
         {{if index .Counts "critical"}}<span class="pill crit">{{index .Counts "critical"}}</span>{{end}}
         {{if index .Counts "high"}}<span class="pill high">{{index .Counts "high"}}</span>{{end}}
         {{if index .Counts "medium"}}<span class="pill med">{{index .Counts "medium"}}</span>{{end}}
         {{if index .Counts "low"}}<span class="pill low">{{index .Counts "low"}}</span>{{end}}
-        {{if not .Open}}<span style="color:var(--muted)">clean</span>{{end}}</td></tr>{{end}}
+        {{if not .Open}}<span style="color:var(--muted)">{{.Verdict}}</span>{{end}}</td></tr>{{end}}
       </tbody></table>
     </div></section>
   </div>
@@ -116,10 +123,10 @@ table.tt th{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:
       {{if .Rep.AllFindings}}{{range .Rep.AllFindings}}
       <div class="finding {{sevClass .Severity}}"><div class="top"><span class="sev {{sevClass .Severity}}">{{.Severity}}</span><span class="ttl" style="flex:1;font-weight:600">{{.Title}}</span><span class="prod" style="font-size:11px;font-weight:700;color:var(--blue)">{{product .Module}}</span></div>
         <div class="rem">→ {{.Remediation}}</div><div class="tgt">{{.Check}} · {{.Target}}</div></div>
-      {{end}}{{else}}<div class="empty">No open findings across the connected tools.</div>{{end}}
+      {{end}}{{else}}<div class="empty">{{if .Rep.Assessed}}No open findings in what was scanned.{{else}}Nothing has been assessed yet.{{end}}</div>{{end}}
     </section>
     <section><div class="s-title">Methodology</div><div class="card">
-      <div style="font-size:13.5px;color:var(--ink2)">Posture Report reads the open findings from each connected Hexward tool's local database, read-only, and combines them. It runs no scans of its own and changes nothing. The score weights findings by severity (critical &gt; high &gt; medium &gt; low); info-level "manual review" items are shown as blind spots but never scored against.</div>
+      <div style="font-size:13.5px;color:var(--ink2)">Posture Report reads the open findings from each connected Hexward tool's local database, read-only, and combines them. It runs no scans of its own and changes nothing. The score weights findings by severity (critical &gt; high &gt; medium &gt; low); info-level "manual review" items are shown as blind spots but never scored against.{{if .Rep.Notes}} {{.Rep.Notes}} inventory note(s), such as assets in scope or armed traps, are left out of both lists.{{end}} "Targets scanned" comes from the tools themselves; "not recorded" means the installed release does not store it yet.</div>
     </div></section>
   </div>
 
