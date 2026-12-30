@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the README has an Honest limits section. The main point: 0.1.4 shows 100 and "Posture is clean" when it could not read any database.
+
 ### Documentation
 - `docs/CONCEPTS.md`: the download commands now point at the `v0.1.4` release tag instead of `releases/latest`. A versioned file name behind `latest` returns 404 as soon as the next release ships; the pinned link and its `SHA256SUMS` keep working.
 

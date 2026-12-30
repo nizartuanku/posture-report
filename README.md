@@ -58,3 +58,19 @@ what to verify before you act. It also gets a fixed disclaimer.
 Environment equivalents: `POSTURE_REPORT_AI_ASSIST_URL`, `POSTURE_REPORT_AI_ASSIST_KEY_FILE`,
 `POSTURE_REPORT_AI_ASSIST_LANG`, `POSTURE_REPORT_AI_ASSIST_NO_THINKING=1`.
 
+## Honest limits
+
+- **A score of 100 can mean that nothing was read (0.1.4).** With a wrong path, a missing
+  database, or a tool that has not found anything yet, the report shows `100 /100`, `Good`
+  and "Posture is clean". The only sign of an unreadable file is a `skipping ...` line on
+  stderr, and `-out` still exits with status 0. Check the **Tools** number on the report: if
+  it is lower than the number of tools you connected, find out why before you share the score.
+- **Tools without open findings are not listed**, so the report cannot tell "clean" from "not
+  scanned yet".
+- **The score is only as current as the tools.** Findings of a target you removed from a tool
+  stay open there and keep counting here until you suppress them in that tool.
+- **"Blind spots" includes plain inventory.** Attack Surface Monitor's "Asset in scope" lines
+  appear in that list although nothing about them is unassessed.
+- **No history.** Posture Report does not store past scores. Keep each month's file if you want
+  to compare.
+- AuditLight, RuleForge and TopoLight findings are not part of the score.
