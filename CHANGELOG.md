@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: `docs/samples/` is a new run of the 0.1.5 release against a CertLight 0.2.1 database. The sample README named AuditLight's job folder as an input; Posture Report reads the tools' SQLite databases only.
+
 ## 0.1.5 — 2026-12-30
 
 - **Fixed: a report that read nothing showed 100 /100, "Good" and "Posture is clean".** That happened with a wrong path, an unreadable database, or a tool that had never finished a scan. The report now says "Not assessed" and shows no score. `score` in `GET /api/summary` is then `null`, and the new field `assessed` is `false`.

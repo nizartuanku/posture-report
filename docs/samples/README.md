@@ -6,8 +6,9 @@ for real — and computes the score the same way it would for any Hexward
 database handed to it. Nothing in [`sample-report.html`](sample-report.html)
 or [`sample-summary.json`](sample-summary.json) was hand-edited.
 
-**Source:** a lab instance of Posture Report (free edition) pointed at a
-`certlight.db` from a lab run of CertLight 0.1.3 against
+**Source:** the public release archive of Posture Report 0.1.5 (free edition),
+run on 31 December 2026 and pointed at a
+`certlight.db` from a lab run of CertLight 0.2.1 against
 `expired.badssl.com`, `self-signed.badssl.com`, `incomplete-chain.badssl.com`,
 `wrong.host.badssl.com` and `tls-v1-1.badssl.com` — the same real scan
 documented in [CertLight's own `docs/samples/`](https://github.com/nizartuanku/certlight/tree/main/docs/samples).
@@ -22,11 +23,12 @@ GET /api/summary
 {
     "title": "Hexward Sample Posture",
     "tier": "free",
+    "assessed": true,
     "score": 15,
     "rating": "At Risk",
     "open_total": 10,
     "tools": 1,
-    "sources": [{"product": "CertLight", "open": 10}],
+    "sources": [{"product": "CertLight", "open": 10, "scanned": "5 of 5"}],
     "counts": {"critical": 1, "high": 3, "medium": 6}
 }
 ```
@@ -45,12 +47,18 @@ one-paragraph summary the report opens with: *"10 open finding(s) across 1
 Hexward tool(s); 1 critical and 3 high-severity issue(s) need attention
 now."*
 
+`"scanned": "5 of 5"` says that CertLight reached all five hosts, so nothing
+is missing behind the score. If a host had not been reached, or a database could
+not be read, the report would list it right under the score as "Not covered by
+this score", with the reason. If nothing at all had been assessed, `assessed`
+would be `false` and there would be no score.
+
 ## What this sample does not show
 
 Only one source database (`certlight.db`) was supplied, so `tools: 1` and
 there is no cross-product correlation to show — a real deployment would
 typically point `-dbs` at several Hexward products' databases at once
-(`certlight.db,asm.db,auditlight-jobs/`) and this report would combine all
+(`certlight.db,asm.db,patchlight.db`) and this report would combine all
 of them into one score, exactly as the main README's quick-start example
 shows. AI Assist was not exercised in this sample (no `-ai-assist-url`);
 the main README's "AI Assist" section covers what that adds.
